@@ -1,684 +1,196 @@
-const STORAGE_KEY = 'uniAttendState_v1';
-const DEFAULT_MAX_ABSENCES = 3;
-const ADMIN_PASSCODE = 'admin123';
-const isAdminPortal = (document.body.dataset.role ?? 'student') === 'admin';
-
-function getMaxAbsences(subject = null) {
-    if (!subject) {
-        return state.defaultMaxAbsences ?? DEFAULT_MAX_ABSENCES;
-    }
-    return typeof subject.maxAbsences === 'number'
-        ? subject.maxAbsences
-        : state.defaultMaxAbsences ?? DEFAULT_MAX_ABSENCES;
-}
+const STORAGE_KEY = 'brandPromptProfiles_v1';
 
 const elements = {
-    appShell: document.querySelector('.app-shell'),
-    subjectForm: document.getElementById('subject-form'),
-    subjectName: document.getElementById('subject-name'),
-    subjectCode: document.getElementById('subject-code'),
-    subjectList: document.getElementById('subject-list'),
-    lectureForm: document.getElementById('lecture-form'),
-    lectureDate: document.getElementById('lecture-date'),
-    lectureTopic: document.getElementById('lecture-topic'),
-    lectureList: document.getElementById('lecture-list'),
-    detailWrapper: document.getElementById('detail-wrapper'),
-    emptyState: document.getElementById('empty-state'),
-    detailTitle: document.getElementById('detail-title'),
-    detailCode: document.getElementById('detail-code'),
-    attendancePercent: document.getElementById('attendance-percent'),
-    lecturesAttended: document.getElementById('lectures-attended'),
-    remainingAllowance: document.getElementById('remaining-allowance'),
-    maxAbsences: document.getElementById('max-absences'),
-    applyMax: document.getElementById('apply-max'),
-    limitWarning: document.getElementById('limit-warning'),
-    adminToggle: document.getElementById('admin-toggle'),
-    adminStatus: document.getElementById('admin-status'),
-    adminLogout: document.getElementById('admin-logout'),
-    adminGate: document.getElementById('admin-gate'),
-    adminLoginForm: document.getElementById('admin-login-form'),
-    adminPasscode: document.getElementById('admin-passcode'),
-    adminLoginError: document.getElementById('admin-login-error'),
-    subjectLockNote: document.getElementById('subject-lock-note'),
-    lectureLockNote: document.getElementById('lecture-lock-note'),
+    form: document.getElementById('prompt-form'),
+    brand: document.getElementById('brand'),
+    campaign: document.getElementById('campaign'),
+    objective: document.getElementById('objective'),
+    audience: document.getElementById('audience'),
+    market: document.getElementById('market'),
+    budget: document.getElementById('budget'),
+    tone: document.getElementById('tone'),
+    valueProp: document.getElementById('valueProp'),
+    constraints: document.getElementById('constraints'),
+    cta: document.getElementById('cta'),
+    saveProfile: document.getElementById('save-profile'),
+    savedProfiles: document.getElementById('saved-profiles'),
+    outputEmpty: document.getElementById('output-empty'),
+    outputList: document.getElementById('output-list'),
+    outputTemplate: document.getElementById('output-template'),
 };
 
-const templates = {
-    subject: document.getElementById('subject-template'),
-    lecture: document.getElementById('lecture-template'),
-};
+let profiles = loadProfiles();
 
-let state = loadState();
-if (typeof state.defaultMaxAbsences !== 'number') {
-    state.defaultMaxAbsences = DEFAULT_MAX_ABSENCES;
-}
-if (!Array.isArray(state.subjects)) {
-    state.subjects = [];
-}
-let selectedSubjectId = state.subjects[0]?.id ?? null;
-let isAdmin = false;
-
-function unlockAdmin() {
-    isAdmin = true;
-    if (elements.adminGate) {
-        elements.adminGate.classList.add('hidden');
-        elements.adminGate.setAttribute('aria-hidden', 'true');
-    }
-    if (elements.appShell) {
-        elements.appShell.removeAttribute('aria-hidden');
-    }
-    if (elements.adminLogout) {
-        elements.adminLogout.classList.remove('hidden');
-    }
-    if (elements.adminLoginError) {
-        elements.adminLoginError.classList.add('hidden');
-    }
-    render();
-    if (elements.subjectName) {
-        elements.subjectName.focus();
-    }
-}
-
-function lockAdmin({ focusInput = false, suppressRender = false } = {}) {
-    isAdmin = false;
-    if (elements.adminGate) {
-        elements.adminGate.classList.remove('hidden');
-        elements.adminGate.setAttribute('aria-hidden', 'false');
-    }
-    if (elements.appShell) {
-        elements.appShell.setAttribute('aria-hidden', 'true');
-    }
-    if (elements.adminLogout) {
-        elements.adminLogout.classList.add('hidden');
-    }
-    if (elements.adminPasscode) {
-        elements.adminPasscode.value = '';
-    }
-    if (!suppressRender) {
-        render();
-    }
-    if (focusInput && elements.adminPasscode) {
-        elements.adminPasscode.focus();
-    }
-}
-
-function generateId() {
-    if (typeof crypto !== 'undefined' && crypto.randomUUID) {
-        return crypto.randomUUID();
-    }
-    return `id-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
-
-function loadState() {
+function loadProfiles() {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-        try {
-            const parsed = JSON.parse(saved);
-            const defaultMaxAbsences =
-                typeof parsed.defaultMaxAbsences === 'number'
-                    ? parsed.defaultMaxAbsences
-                    : typeof parsed.maxAbsences === 'number'
-                      ? parsed.maxAbsences
-                      : DEFAULT_MAX_ABSENCES;
+    if (!saved) return [];
 
-            const subjects = Array.isArray(parsed.subjects)
-                ? parsed.subjects.map((subject) => ({
-                      ...subject,
-                      lectures: Array.isArray(subject.lectures) ? subject.lectures : [],
-                      maxAbsences:
-                          typeof subject.maxAbsences === 'number'
-                              ? subject.maxAbsences
-                              : defaultMaxAbsences,
-                  }))
-                : [];
-
-            return {
-                defaultMaxAbsences,
-                subjects,
-            };
-        } catch (error) {
-            console.error('Failed to load attendance state', error);
-        }
+    try {
+        const parsed = JSON.parse(saved);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (error) {
+        console.error('Could not parse saved profiles', error);
+        return [];
     }
+}
+
+function persistProfiles() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(profiles));
+}
+
+function getSelectedChannels() {
+    const checkedChannels = Array.from(document.querySelectorAll('.platforms input:checked'));
+    return checkedChannels.map((item) => item.value);
+}
+
+function collectContext() {
     return {
-        defaultMaxAbsences: DEFAULT_MAX_ABSENCES,
-        subjects: [],
+        brand: elements.brand.value.trim(),
+        campaign: elements.campaign.value.trim(),
+        objective: elements.objective.value,
+        audience: elements.audience.value.trim(),
+        market: elements.market.value.trim(),
+        budget: elements.budget.value,
+        channels: getSelectedChannels(),
+        tone: elements.tone.value.trim(),
+        valueProp: elements.valueProp.value.trim(),
+        constraints: elements.constraints.value.trim() || 'No additional constraints provided.',
+        cta: elements.cta.value.trim(),
     };
 }
 
-function persistState() {
-    localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({
-            defaultMaxAbsences: state.defaultMaxAbsences,
-            subjects: state.subjects,
-        }),
-    );
-}
-
-function createSubject(name, code) {
-    return {
-        id: generateId(),
-        name,
-        code,
-        lectures: [],
-        maxAbsences: getMaxAbsences(),
-    };
-}
-
-function createLecture(date, topic) {
-    return {
-        id: generateId(),
-        date,
-        topic,
-        status: 'pending',
-    };
-}
-
-function formatDate(dateString) {
-    return new Intl.DateTimeFormat('en-GB', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-    }).format(new Date(dateString));
-}
-
-function calculateStats(subject) {
-    if (!subject) {
-        return {
-            total: 0,
-            attended: 0,
-            percentage: 0,
-            remainingAllowance: getMaxAbsences(),
-            maxAbsences: getMaxAbsences(),
-            absent: 0,
-        };
+function validateContext(context) {
+    if (context.channels.length === 0) {
+        alert('Select at least one channel.');
+        return false;
     }
-
-    const maxAbsences = getMaxAbsences(subject);
-    const total = subject.lectures.length;
-    const attended = subject.lectures.filter((lecture) => lecture.status === 'present').length;
-    const absent = subject.lectures.filter((lecture) => lecture.status === 'absent').length;
-    const percentage = total === 0 ? 0 : Math.round((attended / total) * 100);
-    const remainingAllowance = Math.max(maxAbsences - absent, 0);
-
-    return { total, attended, percentage, remainingAllowance, maxAbsences, absent };
+    return true;
 }
 
-function sortLectures(lectures) {
-    return [...lectures].sort((a, b) => new Date(b.date) - new Date(a.date));
+function promptSet(context) {
+    const channelList = context.channels.join(', ');
+
+    return [
+        {
+            title: '1) Strategic Big-Idea Prompt',
+            body: `You are a senior advertising strategist helping a Brand Solutions Executive at an agency.\n\nCampaign context:\n- Brand: ${context.brand}\n- Campaign: ${context.campaign}\n- Objective: ${context.objective}\n- Audience: ${context.audience}\n- Market: ${context.market}\n- Budget tier: ${context.budget}\n- Channels: ${channelList}\n- Brand voice: ${context.tone}\n- Value proposition: ${context.valueProp}\n- Constraints: ${context.constraints}\n- CTA: ${context.cta}\n\nTask:\n1) Propose 3 distinct campaign territories (insight + message angle + why now).\n2) For each territory, define best-fit channels and role of each channel in the funnel.\n3) Provide one recommended territory with rationale and expected KPI impact.\n4) Include a 30-second internal pitch script for client presentation.\n\nOutput format:\n- Territory 1\n- Territory 2\n- Territory 3\n- Recommended Direction\n- 30-Second Pitch`,
+        },
+        {
+            title: '2) Multi-Platform Creative Prompt',
+            body: `Act as an award-winning creative director and performance copywriter.\n\nUsing this campaign context:\n- Brand: ${context.brand}\n- Campaign: ${context.campaign}\n- Objective: ${context.objective}\n- Audience: ${context.audience}\n- Channels: ${channelList}\n- Tone: ${context.tone}\n- Value proposition: ${context.valueProp}\n- CTA: ${context.cta}\n- Constraints: ${context.constraints}\n\nGenerate:\n1) 10 paid social hooks (under 9 words).\n2) 5 short-form video concepts (15-30 sec) with opening shot + VO + end frame CTA.\n3) 6 ad copy variants for A/B testing (problem/solution, testimonial, urgency, educational, contrarian, aspirational).\n4) 3 visual style routes with color and mood direction aligned to brand voice.\n\nKeep outputs execution-ready for agency production and platform policy-safe.`,
+        },
+        {
+            title: '3) Client-Facing Proposal Prompt',
+            body: `You are a solutions consultant preparing a polished client recommendation deck.\n\nCampaign details:\n- Client: ${context.brand}\n- Campaign: ${context.campaign}\n- Objective: ${context.objective}\n- Audience: ${context.audience}\n- Market: ${context.market}\n- Budget tier: ${context.budget}\n- Channels: ${channelList}\n\nCreate a concise proposal outline with:\n1) Business challenge framing.\n2) Strategic response and channel mix logic.\n3) Media-flight recommendation for 12 weeks.\n4) KPI tree (primary, secondary, diagnostic metrics).\n5) Testing roadmap (first 4 weeks).\n6) Risk mitigation notes.\n7) Executive summary in 5 bullets for stakeholders.\n\nUse crisp, boardroom-friendly language suitable for a Brand Solutions Executive.`,
+        },
+        {
+            title: '4) Optimization Sprint Prompt',
+            body: `Act as a growth analyst running weekly optimization for this campaign:\n- Brand: ${context.brand}\n- Campaign: ${context.campaign}\n- Objective: ${context.objective}\n- Channels: ${channelList}\n- Audience: ${context.audience}\n- Budget tier: ${context.budget}\n\nGenerate a week-by-week optimization playbook that includes:\n1) What to check daily, twice weekly, and weekly.\n2) Rules for pausing/iterating creatives based on CTR, CVR, CPC, CPA trends.\n3) Budget reallocation triggers across channels.\n4) New audience tests to launch in week 2 and week 4.\n5) Reporting template to send clients every Friday.\n\nReturn practical actions in table format with owner, deadline, and expected outcome.`,
+        },
+    ];
 }
 
-function renderSubjects() {
-    elements.subjectList.innerHTML = '';
+function renderOutput(prompts) {
+    elements.outputList.innerHTML = '';
     const fragment = document.createDocumentFragment();
 
-    state.subjects.forEach((subject) => {
-        const subjectNode = templates.subject.content.cloneNode(true);
-        const card = subjectNode.querySelector('.subject-card');
-        const selectButton = subjectNode.querySelector('.subject-select');
-        const title = subjectNode.querySelector('.subject-title');
-        const code = subjectNode.querySelector('.subject-code');
-        const percent = subjectNode.querySelector('.subject-percent');
-        const progressFill = subjectNode.querySelector('.progress-fill');
-        const deleteBtn = subjectNode.querySelector('.delete-subject');
+    prompts.forEach((item) => {
+        const node = elements.outputTemplate.content.cloneNode(true);
+        const title = node.querySelector('.output-title');
+        const body = node.querySelector('.output-body');
+        const copyBtn = node.querySelector('.copy-btn');
 
-        title.textContent = subject.name;
-        code.textContent = subject.code || 'No code';
+        title.textContent = item.title;
+        body.textContent = item.body;
 
-        const stats = calculateStats(subject);
-        percent.textContent = `${stats.percentage}%`;
-        progressFill.style.width = `${stats.percentage}%`;
-
-        if (subject.id === selectedSubjectId) {
-            card.classList.add('active');
-        }
-
-        deleteBtn.classList.toggle('hidden', !isAdmin);
-        deleteBtn.disabled = !isAdmin;
-        if (!isAdmin) {
-            deleteBtn.setAttribute('aria-hidden', 'true');
-        } else {
-            deleteBtn.removeAttribute('aria-hidden');
-        }
-
-        selectButton.addEventListener('click', () => {
-            selectedSubjectId = subject.id;
-            render();
+        copyBtn.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(item.body);
+                copyBtn.textContent = 'Copied!';
+                setTimeout(() => {
+                    copyBtn.textContent = 'Copy';
+                }, 1200);
+            } catch (error) {
+                console.error('Clipboard copy failed', error);
+                alert('Clipboard permission blocked. Copy manually from the card.');
+            }
         });
 
-        deleteBtn.addEventListener('click', (event) => {
-            event.stopPropagation();
-            if (!isAdmin) {
-                alert('Admin access required to delete subjects.');
-                return;
-            }
-            const confirmed = confirm(`Delete subject "${subject.name}"? All lectures will be lost.`);
-            if (!confirmed) return;
-            state.subjects = state.subjects.filter((s) => s.id !== subject.id);
-            if (selectedSubjectId === subject.id) {
-                selectedSubjectId = state.subjects[0]?.id ?? null;
-            }
-            persistState();
-            render();
-        });
-
-        fragment.appendChild(subjectNode);
+        fragment.appendChild(node);
     });
 
-    elements.subjectList.appendChild(fragment);
+    elements.outputEmpty.classList.add('hidden');
+    elements.outputList.classList.remove('hidden');
+    elements.outputList.appendChild(fragment);
 }
 
-function renderSubjectDetail() {
-    const subject = state.subjects.find((item) => item.id === selectedSubjectId);
-    if (!subject) {
-        elements.emptyState.classList.remove('hidden');
-        elements.detailWrapper.classList.add('hidden');
-        elements.limitWarning.classList.add('hidden');
-        return;
-    }
+function populateProfileDropdown() {
+    elements.savedProfiles.innerHTML = '<option value="">Load saved profile</option>';
 
-    elements.emptyState.classList.add('hidden');
-    elements.detailWrapper.classList.remove('hidden');
-
-    elements.detailTitle.textContent = subject.name;
-    elements.detailCode.textContent = subject.code || 'No subject code';
-
-    const stats = calculateStats(subject);
-    const { attended, percentage, remainingAllowance, maxAbsences, absent } = stats;
-    elements.attendancePercent.textContent = `${percentage}%`;
-    elements.lecturesAttended.textContent = `${attended}/${subject.lectures.length}`;
-    elements.remainingAllowance.textContent = `${remainingAllowance} of ${maxAbsences}`;
-
-    const totalAbsences = absent;
-
-    if (remainingAllowance === 0) {
-        const overLimit = Math.max(totalAbsences - maxAbsences, 0);
-        if (maxAbsences === 0) {
-            elements.limitWarning.textContent = `Absence limit for ${subject.name} is set to zero. You will need to attend every lecture.`;
-        } else if (overLimit > 0) {
-            const lectureWord = overLimit === 1 ? 'lecture' : 'lectures';
-            elements.limitWarning.textContent = `Absence limit exceeded by ${overLimit} ${lectureWord}. Mark ${overLimit} ${lectureWord} as present to regain allowance.`;
-        } else {
-            elements.limitWarning.textContent = `Absence limit reached for ${subject.name}. Mark a lecture as present to regain allowance.`;
-        }
-        elements.limitWarning.classList.remove('hidden');
-    } else {
-        elements.limitWarning.classList.add('hidden');
-    }
-
-    elements.lectureList.innerHTML = '';
-
-    const sortedLectures = sortLectures(subject.lectures);
-    const subjectMaxAbsences = maxAbsences;
-    const fragment = document.createDocumentFragment();
-
-    sortedLectures.forEach((lecture) => {
-        const lectureNode = templates.lecture.content.cloneNode(true);
-        lectureNode.querySelector('.lecture-date').textContent = formatDate(lecture.date);
-        lectureNode.querySelector('.lecture-topic').textContent = lecture.topic || '—';
-
-        const statusEl = lectureNode.querySelector('.lecture-status');
-        statusEl.textContent = lecture.status === 'pending' ? 'Pending' : lecture.status === 'present' ? 'Present' : 'Absent';
-        statusEl.classList.toggle('present', lecture.status === 'present');
-        statusEl.classList.toggle('absent', lecture.status === 'absent');
-
-        const presentButton = lectureNode.querySelector('.present-button');
-        const absentButton = lectureNode.querySelector('.absent-button');
-        const deleteBtn = lectureNode.querySelector('.delete-lecture');
-
-        deleteBtn.classList.toggle('hidden', !isAdmin);
-        deleteBtn.disabled = !isAdmin;
-        if (!isAdmin) {
-            deleteBtn.setAttribute('aria-hidden', 'true');
-        } else {
-            deleteBtn.removeAttribute('aria-hidden');
-        }
-
-        presentButton.addEventListener('click', () => {
-            lecture.status = 'present';
-            persistState();
-            render();
-        });
-
-        absentButton.addEventListener('click', () => {
-            if (lecture.status === 'absent') {
-                return;
-            }
-
-            const currentAbsences = subject.lectures.filter((item) => item.status === 'absent').length;
-            const limit = getMaxAbsences(subject);
-            if (currentAbsences >= limit) {
-                alert('Absence limit reached for this subject. Mark a lecture as present before adding more absences.');
-                return;
-            }
-
-            lecture.status = 'absent';
-            persistState();
-            render();
-        });
-
-        deleteBtn.addEventListener('click', () => {
-            if (!isAdmin) {
-                alert('Admin access required to delete lectures.');
-                return;
-            }
-            const confirmed = confirm('Delete this lecture entry?');
-            if (!confirmed) return;
-            subject.lectures = subject.lectures.filter((l) => l.id !== lecture.id);
-            persistState();
-            render();
-        });
-
-        const absencesIfMarked = totalAbsences + (lecture.status === 'absent' ? 0 : 1);
-        const limitReachedForRow = lecture.status !== 'absent' && absencesIfMarked > subjectMaxAbsences;
-        absentButton.disabled = limitReachedForRow;
-        if (limitReachedForRow) {
-            absentButton.title = 'Absence limit reached';
-        } else {
-            absentButton.removeAttribute('title');
-        }
-
-        fragment.appendChild(lectureNode);
+    profiles.forEach((profile) => {
+        const option = document.createElement('option');
+        option.value = profile.id;
+        option.textContent = `${profile.campaign} — ${profile.brand}`;
+        elements.savedProfiles.appendChild(option);
     });
-
-    if (sortedLectures.length === 0) {
-        const empty = document.createElement('div');
-        empty.className = 'empty-lectures';
-        empty.textContent = 'No lectures added yet. Add one to start tracking!';
-        fragment.appendChild(empty);
-    }
-
-    elements.lectureList.appendChild(fragment);
 }
 
-function setFormEnabled(form, enabled) {
-    if (!form) return;
-    const fields = form.querySelectorAll('input, button, select, textarea');
-    fields.forEach((field) => {
-        field.disabled = !enabled;
+function applyProfile(profile) {
+    elements.brand.value = profile.brand;
+    elements.campaign.value = profile.campaign;
+    elements.objective.value = profile.objective;
+    elements.audience.value = profile.audience;
+    elements.market.value = profile.market;
+    elements.budget.value = profile.budget;
+    elements.tone.value = profile.tone;
+    elements.valueProp.value = profile.valueProp;
+    elements.constraints.value = profile.constraints;
+    elements.cta.value = profile.cta;
+
+    const channelSet = new Set(profile.channels);
+    document.querySelectorAll('.platforms input').forEach((checkbox) => {
+        checkbox.checked = channelSet.has(checkbox.value);
     });
-    form.classList.toggle('locked', !enabled);
 }
 
-function applyAdminPermissions(subject) {
-    const canEdit = isAdmin;
-    setFormEnabled(elements.subjectForm, canEdit);
-    setFormEnabled(elements.lectureForm, canEdit);
-
-    if (elements.subjectLockNote) {
-        let message;
-        if (canEdit) {
-            message = isAdminPortal
-                ? 'Console unlocked — you can add or remove subjects.'
-                : 'Admin mode active — you can add or remove subjects.';
-        } else {
-            message = isAdminPortal
-                ? 'Unlock the admin console to add or remove subjects.'
-                : 'Subject management is handled by administrators.';
-        }
-        elements.subjectLockNote.textContent = message;
-    }
-
-    if (elements.lectureLockNote) {
-        let message;
-        if (!subject) {
-            if (canEdit) {
-                message = 'Select a subject to start building its timetable.';
-            } else {
-                message = isAdminPortal
-                    ? 'Unlock the admin console to manage timetables.'
-                    : 'Select a subject to view its timetable.';
-            }
-        } else if (canEdit) {
-            message = isAdminPortal
-                ? `Console unlocked — add lectures to ${subject.name}'s timetable.`
-                : `Admin mode active — add lectures to ${subject.name}'s timetable.`;
-        } else {
-            message = isAdminPortal
-                ? 'Unlock the admin console to edit this timetable.'
-                : 'Lecture scheduling is managed by administrators.';
-        }
-        elements.lectureLockNote.textContent = message;
-    }
-}
-
-function updateAdminIndicator() {
-    if (elements.adminToggle) {
-        elements.adminToggle.textContent = isAdmin ? 'Exit Admin Mode' : 'Enter Admin Mode';
-        elements.adminToggle.setAttribute('aria-pressed', String(isAdmin));
-    }
-
-    if (elements.adminStatus) {
-        if (isAdminPortal) {
-            elements.adminStatus.textContent = isAdmin ? 'Console unlocked' : 'Console locked';
-        } else {
-            elements.adminStatus.textContent = isAdmin ? 'Admin mode active' : 'Student view';
-        }
-        elements.adminStatus.classList.toggle('active', isAdmin);
-    }
-
-    if (elements.adminLogout) {
-        elements.adminLogout.classList.toggle('hidden', !isAdmin);
-    }
-}
-
-function handleAdminToggle() {
-    if (isAdmin) {
-        isAdmin = false;
-        render();
-        return;
-    }
-
-    const attempt = prompt('Enter the admin passcode to manage subjects and timetables:');
-    if (attempt === null) {
-        return;
-    }
-
-    if (attempt.trim() === ADMIN_PASSCODE) {
-        isAdmin = true;
-        render();
-    } else {
-        alert('Incorrect passcode.');
-    }
-}
-
-function handleAdminLogin(event) {
+function onGenerate(event) {
     event.preventDefault();
-    if (!elements.adminPasscode) {
-        return;
-    }
+    const context = collectContext();
+    if (!validateContext(context)) return;
 
-    const attempt = elements.adminPasscode.value.trim();
-    elements.adminPasscode.value = '';
+    const prompts = promptSet(context);
+    renderOutput(prompts);
+}
 
-    if (!attempt) {
-        if (elements.adminLoginError) {
-            elements.adminLoginError.textContent = 'Passcode required to unlock the console.';
-            elements.adminLoginError.classList.remove('hidden');
-        }
-        elements.adminPasscode.focus();
-        return;
-    }
+function onSaveProfile() {
+    const context = collectContext();
+    if (!validateContext(context)) return;
 
-    if (attempt === ADMIN_PASSCODE) {
-        if (elements.adminLoginError) {
-            elements.adminLoginError.classList.add('hidden');
-            elements.adminLoginError.textContent = 'Incorrect passcode. Try again.';
-        }
-        unlockAdmin();
+    const id = `${context.brand}-${context.campaign}`.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const existingIndex = profiles.findIndex((item) => item.id === id);
+    const profile = { id, ...context };
+
+    if (existingIndex >= 0) {
+        profiles[existingIndex] = profile;
     } else {
-        if (elements.adminLoginError) {
-            elements.adminLoginError.textContent = 'Incorrect passcode. Try again.';
-            elements.adminLoginError.classList.remove('hidden');
-        }
-        if (elements.adminGate) {
-            elements.adminGate.setAttribute('aria-hidden', 'false');
-        }
-        elements.adminPasscode.focus();
-    }
-}
-
-function updateMaxAbsenceControls(subject) {
-    if (!elements.maxAbsences || !elements.applyMax) {
-        return;
-    }
-    const hasSubject = Boolean(subject);
-    const canEdit = hasSubject && isAdmin;
-    elements.maxAbsences.disabled = !hasSubject || !isAdmin;
-    elements.applyMax.disabled = !canEdit;
-
-    if (hasSubject) {
-        if (isAdmin) {
-            elements.maxAbsences.title = `Set how many lectures can be missed in ${subject.name}`;
-            elements.applyMax.title = `Save the absence limit for ${subject.name}`;
-        } else {
-            elements.maxAbsences.title = 'Absence limits are managed by administrators.';
-            elements.applyMax.title = 'Admin access required to change the absence limit.';
-        }
-    } else {
-        elements.maxAbsences.title = 'Select a subject to view its absence limit';
-        elements.applyMax.title = 'Select a subject first';
-    }
-}
-
-function render() {
-    if (isAdminPortal && !isAdmin && elements.adminGate) {
-        elements.adminGate.classList.remove('hidden');
-        elements.adminGate.setAttribute('aria-hidden', 'false');
-        if (elements.appShell) {
-            elements.appShell.setAttribute('aria-hidden', 'true');
-        }
-    }
-    updateAdminIndicator();
-    const subject = state.subjects.find((item) => item.id === selectedSubjectId);
-    const maxAbsencesValue = getMaxAbsences(subject);
-    elements.maxAbsences.value = maxAbsencesValue;
-    updateMaxAbsenceControls(subject);
-    renderSubjects();
-    renderSubjectDetail();
-    const refreshedSubject = state.subjects.find((item) => item.id === selectedSubjectId);
-    applyAdminPermissions(refreshedSubject);
-}
-
-function onAddSubject(event) {
-    event.preventDefault();
-    if (!isAdmin) {
-        alert('Admin access required to add subjects.');
-        return;
-    }
-    const name = elements.subjectName.value.trim();
-    const code = elements.subjectCode.value.trim();
-
-    if (!name) return;
-
-    const subject = createSubject(name, code);
-    state.subjects.push(subject);
-    selectedSubjectId = subject.id;
-    persistState();
-    render();
-
-    elements.subjectForm.reset();
-}
-
-function lectureDateExists(subject, date) {
-    return subject.lectures.some((lecture) => lecture.date === date);
-}
-
-function onAddLecture(event) {
-    event.preventDefault();
-    if (!isAdmin) {
-        alert('Only administrators can add lectures to the timetable.');
-        return;
-    }
-    const subject = state.subjects.find((item) => item.id === selectedSubjectId);
-    if (!subject) return;
-
-    const date = elements.lectureDate.value;
-    if (!date) return;
-
-    if (lectureDateExists(subject, date)) {
-        alert('A lecture for this date already exists.');
-        return;
+        profiles.unshift(profile);
     }
 
-    const topic = elements.lectureTopic.value.trim();
-    const lecture = createLecture(date, topic);
-    subject.lectures.push(lecture);
-    persistState();
-    render();
-
-    elements.lectureForm.reset();
-}
-
-function onApplyMaxAbsences() {
-    if (!isAdmin) {
-        alert('Admin access required to change absence limits.');
-        render();
-        return;
-    }
-    const value = parseInt(elements.maxAbsences.value, 10);
-    if (Number.isNaN(value) || value < 0) {
-        alert('Please enter a valid number greater than or equal to 0.');
-        render();
-        return;
-    }
-    const subject = state.subjects.find((item) => item.id === selectedSubjectId);
-    if (!subject) {
-        render();
-        return;
-    }
-
-    subject.maxAbsences = value;
-    state.defaultMaxAbsences = value;
-    persistState();
-    render();
+    persistProfiles();
+    populateProfileDropdown();
+    elements.savedProfiles.value = id;
 }
 
 function init() {
-    if (isAdminPortal) {
-        lockAdmin({ focusInput: true, suppressRender: true });
-    }
-    if (elements.adminToggle) {
-        elements.adminToggle.addEventListener('click', handleAdminToggle);
-    }
-    if (elements.adminLoginForm) {
-        elements.adminLoginForm.addEventListener('submit', handleAdminLogin);
-    }
-    if (elements.adminPasscode) {
-        elements.adminPasscode.addEventListener('input', () => {
-            if (elements.adminLoginError) {
-                elements.adminLoginError.classList.add('hidden');
-                elements.adminLoginError.textContent = 'Incorrect passcode. Try again.';
-            }
-        });
-    }
-    if (elements.adminLogout) {
-        elements.adminLogout.addEventListener('click', () => {
-            lockAdmin({ focusInput: true });
-        });
-    }
-    if (elements.subjectForm) {
-        elements.subjectForm.addEventListener('submit', onAddSubject);
-    }
-    if (elements.lectureForm) {
-        elements.lectureForm.addEventListener('submit', onAddLecture);
-    }
-    if (elements.applyMax) {
-        elements.applyMax.addEventListener('click', onApplyMaxAbsences);
-    }
-    if (elements.maxAbsences) {
-        elements.maxAbsences.addEventListener('keydown', (event) => {
-            if (event.key === 'Enter') {
-                event.preventDefault();
-                onApplyMaxAbsences();
-            }
-        });
-    }
-    if (isAdminPortal && elements.adminPasscode) {
-        elements.adminPasscode.focus();
-    }
-    render();
+    elements.form.addEventListener('submit', onGenerate);
+    elements.saveProfile.addEventListener('click', onSaveProfile);
+    elements.savedProfiles.addEventListener('change', (event) => {
+        const profile = profiles.find((item) => item.id === event.target.value);
+        if (!profile) return;
+        applyProfile(profile);
+    });
+
+    populateProfileDropdown();
 }
 
 init();

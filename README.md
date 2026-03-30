@@ -1,29 +1,34 @@
-# UniAttend – Attendance Tracker
+# BrandPrompt Studio
 
-A lightweight, single-page web application for university students to monitor attendance across multiple subjects. UniAttend keeps your lecture log organised, visualises attendance trends, and lets you stay on top of required minimum percentages with a customisable absence allowance.
+BrandPrompt Studio is a lightweight, browser-based prompt generation app tailored for a **Brand Solutions Executive at an advertising agency**.
+
+It helps you capture campaign context once and generate a reusable set of prompts for:
+- Strategic idea development
+- Creative and ad copy generation
+- Client proposal structuring
+- Weekly optimization planning
 
 ## Features
 
-- **Multiple subjects** – add any number of subjects with optional codes.
-- **Date-wise lecture log** – add lectures per subject and view them sorted automatically by most recent date.
-- **Quick status updates** – one-click Present/Absent buttons and pending state for newly added lectures.
-- **Attendance insights** – live attendance percentage, total attended count, and how many more lectures you can miss before the selected subject hits its limit.
-- **Custom subject limits** – set how many lectures you can skip for each subject before risking a shortage.
-- **Built-in safeguards** – UniAttend blocks additional absences once a subject reaches its configured limit, so you never overshoot unintentionally.
-- **Dedicated admin console** – manage subjects, lecture schedules, and allowance caps from a private portal while students only mark their attendance.
-- **Local persistence** – all data is stored in your browser, so your plan survives refreshes.
-- **Responsive, aesthetic UI** – modern glassmorphism styling that stays crisp on desktops, tablets, and phones.
+- **Campaign context form** for client, objective, audience, market, budget, channels, tone, CTA, and constraints.
+- **One-click prompt pack generation** with four structured prompt templates.
+- **Copy buttons** on each prompt card for fast transfer into ChatGPT or other AI tools.
+- **Saved profile system** via localStorage so recurring clients/campaigns can be loaded quickly.
+- **Responsive UI** for desktop and mobile usage.
 
 ## Getting Started
 
-1. Open `index.html` in your preferred browser to access the student-facing tracker (no build step required).
-2. To manage the timetable, open `admin.html`, enter the passcode `admin123`, and unlock the admin console.
-3. Add subjects from the left panel, then log lecture dates with optional notes for each one inside the admin console.
-4. Adjust each subject's "Subject absence limit" from the admin console to enforce your attendance policy.
-5. Lock the console when you finish; students can continue marking lectures as Present/Absent from `index.html` without seeing admin tools.
+1. Open `index.html` in your browser.
+2. Fill in the campaign context.
+3. Click **Generate Prompt Pack**.
+4. Use **Copy** to paste prompts into your preferred AI assistant.
+5. Optionally click **Save Profile** to store campaign presets for future sessions.
 
-> Tip: Entries are saved to local storage. Clear your browser storage if you want to start over.
+## File Structure
 
-## Development
+- `index.html` — app layout and forms
+- `scripts/app.js` — profile storage + prompt generation logic
+- `styles.css` — visual design and responsive styles
+- `admin.html` — redirect to `index.html`
 
-All app logic lives in `scripts/app.js` and uses modern ES modules. Styling is handled in `styles.css`. Feel free to fork and extend with additional analytics or export options.
+No build tools or backend required.
